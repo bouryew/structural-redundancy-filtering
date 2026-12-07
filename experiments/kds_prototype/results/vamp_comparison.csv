@@ -1,0 +1,10 @@
+task,filter%,baseline (ms),Static AABB (Week 1),VAMP-MR (Week 1),Cascade estimate,Combined (Cascade+VAMP) est,Week 1 winner,Predicted best
+panda_two ready→twist_left,0,164,165,26,134.5,22.8,VAMP,Combined
+dual_gp4 random1→random2,100,30,2.9,3.94,2.1,2.2,AABB,Cascade
+panda_three ready→wall1,100,1480,5,162,103.6,10.1,AABB,Combined
+panda_three wall1→shelf_0 (hard),33,3700,3410,FAIL,1813.0,FAIL,AABB (VAMP fail),Cascade
+panda_four_bins up→4b_1,50,7460,3390,80,2387.2,26.0,VAMP,Combined
+panda_four_bins 4b_1→4b_2,67,11760,5180,131,1764.0,19.0,VAMP,Combined
+panda_four_bins 4b_2→3b_1,100,3150,3,83,220.5,6.2,AABB,Combined
+panda_four ready→down,100,680,6.5,18,47.6,2.9,AABB,Combined
+panda_four down→front (low),17,4040,4050,78,2626.0,51.1,VAMP,Combined

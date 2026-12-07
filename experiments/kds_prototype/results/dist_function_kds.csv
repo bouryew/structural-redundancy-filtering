@@ -1,0 +1,39 @@
+tier,dist_ms,fcl_ms,fcl_collision,min_clr_cm,max_clr_cm,mean_clr_cm,p10_clr_cm,has_collision,has_near_miss,collision_frac,consistent,scene,env,task,pair
+fcl,42.655199999899196,33.37569999985135,True,-4.07,8.54,3.12,-2.94,True,False,0.2127659574468085,True,1,panda_two,typical,0-1
+tier3,18.968800000038755,19.29539999946428,False,8.67,13.77,12.22,9.66,False,False,0.0,True,2,dual_gp4,only,0-1
+fcl,32.4557999992976,31.443099999705737,False,4.62,24.0,14.67,7.36,False,False,0.0,True,3,panda_three,T1 ready→wall1,0-1
+tier1,32.39609999945969,32.10699999999633,False,15.84,64.0,33.2,16.57,False,False,0.0,True,3,panda_three,T1 ready→wall1,0-2
+fcl,32.025799999246374,31.45449999919947,False,2.05,24.0,15.9,7.63,False,True,0.0,True,3,panda_three,T1 ready→wall1,1-2
+fcl,142.69689999946422,61.61530000008497,True,-0.14,16.93,5.72,0.37,True,False,0.05732484076433121,True,4,panda_three,T2 wall1→shelf,0-1
+tier1,142.4912000002223,142.00290000007953,False,15.18,57.11,37.04,18.47,False,False,0.0,True,4,panda_three,T2 wall1→shelf,0-2
+fcl,140.63260000057198,138.38489999943704,False,10.07,24.0,20.4,12.63,False,False,0.0,True,4,panda_three,T2 wall1→shelf,1-2
+tier3,64.50270000004821,63.53220000073634,False,8.01,22.6,13.08,10.4,False,False,0.0,True,5,panda_four_bins,T1 up→4b_1,0-1
+tier2,67.38310000037018,64.60139999944658,False,13.23,43.95,27.42,14.93,False,False,0.0,True,5,panda_four_bins,T1 up→4b_1,0-2
+tier1,65.01939999998285,64.47420000040438,False,18.68,64.0,50.13,20.16,False,False,0.0,True,5,panda_four_bins,T1 up→4b_1,0-3
+fcl,65.31149999955232,64.74999999954889,False,2.44,29.48,14.97,3.43,False,True,0.0,True,5,panda_four_bins,T1 up→4b_1,1-2
+tier1,63.38880000021163,63.67099999988568,False,34.81,53.11,40.79,35.56,False,False,0.0,True,5,panda_four_bins,T1 up→4b_1,1-3
+tier3,63.59020000036253,62.83999999959633,False,9.08,26.03,16.22,9.87,False,False,0.0,True,5,panda_four_bins,T1 up→4b_1,2-3
+tier3,113.3135999998558,113.62230000031559,False,6.93,33.77,20.69,8.09,False,False,0.0,True,6,panda_four_bins,T2 4b_1→4b_2,0-1
+tier1,113.94039999959205,116.93089999971562,False,30.56,77.32,48.32,31.79,False,False,0.0,True,6,panda_four_bins,T2 4b_1→4b_2,0-2
+tier1,113.8079000002108,112.26040000019566,False,17.15,64.0,39.74,18.47,False,False,0.0,True,6,panda_four_bins,T2 4b_1→4b_2,0-3
+tier3,117.02900000000227,114.48380000001634,False,26.08,31.18,29.07,27.72,False,False,0.0,True,6,panda_four_bins,T2 4b_1→4b_2,1-2
+tier1,115.67009999998845,114.02949999956036,False,36.53,79.93,68.9,41.23,False,False,0.0,True,6,panda_four_bins,T2 4b_1→4b_2,1-3
+tier1,117.30059999990772,115.24350000036065,False,24.17,30.65,29.16,25.44,False,False,0.0,True,6,panda_four_bins,T2 4b_1→4b_2,2-3
+tier1,99.67069999947853,99.54319999997097,False,10.51,29.78,20.58,11.88,False,False,0.0,True,7,panda_four_bins,T3 4b_2→3b_1,0-1
+tier1,98.61670000009326,98.85649999978341,False,63.39,77.18,69.09,63.89,False,False,0.0,True,7,panda_four_bins,T3 4b_2→3b_1,0-2
+fcl,100.12370000004012,97.80729999965843,False,8.01,31.01,19.98,9.05,False,False,0.0,True,7,panda_four_bins,T3 4b_2→3b_1,0-3
+tier1,98.13829999984591,99.644800000533,False,26.66,55.64,40.54,27.02,False,False,0.0,True,7,panda_four_bins,T3 4b_2→3b_1,1-2
+tier1,98.64440000001196,99.46390000004612,False,44.36,84.69,63.75,45.38,False,False,0.0,True,7,panda_four_bins,T3 4b_2→3b_1,1-3
+tier2,98.38510000008682,100.55610000017623,False,15.43,36.53,26.33,16.47,False,False,0.0,True,7,panda_four_bins,T3 4b_2→3b_1,2-3
+tier1,35.41959999984101,34.97090000018943,False,7.56,22.8,13.21,7.93,False,False,0.0,True,8,panda_four,T1 ready→down,0-1
+tier1,35.55419999975129,35.460000000057335,False,17.09,39.97,26.52,17.52,False,False,0.0,True,8,panda_four,T1 ready→down,0-2
+tier1,36.22009999980946,33.94959999968705,False,4.63,20.37,10.2,4.87,False,False,0.0,True,8,panda_four,T1 ready→down,0-3
+tier1,37.39869999935763,35.07179999996879,False,10.93,28.75,18.03,11.45,False,False,0.0,True,8,panda_four,T1 ready→down,1-2
+tier1,35.00830000029964,34.300899999834655,False,16.49,39.97,24.78,16.81,False,False,0.0,True,8,panda_four,T1 ready→down,1-3
+tier1,35.16539999964152,35.25530000024446,False,6.6,22.8,12.97,6.89,False,False,0.0,True,8,panda_four,T1 ready→down,2-3
+tier3,106.01319999932457,106.38879999987694,False,10.25,20.34,13.56,11.15,False,False,0.0,True,9,panda_four,T2 down→front,0-1
+tier2,105.03100000005361,104.93550000046525,False,15.25,36.52,26.99,16.72,False,False,0.0,True,9,panda_four,T2 down→front,0-2
+fcl,104.59019999962038,103.6114999997153,False,4.48,17.74,8.01,4.69,False,False,0.0,True,9,panda_four,T2 down→front,0-3
+fcl,103.82559999925434,101.17669999999634,False,5.04,26.62,9.83,7.07,False,False,0.0,True,9,panda_four,T2 down→front,1-2
+tier1,105.07209999923361,106.2300999992658,False,11.28,36.52,19.76,11.57,False,False,0.0,True,9,panda_four,T2 down→front,1-3
+tier2,103.58550000000832,102.1666999995432,False,9.87,24.84,18.01,10.78,False,False,0.0,True,9,panda_four,T2 down→front,2-3

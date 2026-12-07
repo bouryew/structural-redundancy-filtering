@@ -1,0 +1,10 @@
+scene,env,task,N,pairs,tier1,tier2,tier3,fcl,filter_pct,GT_collision,unsound,speedup_est,status
+1,panda_two,typical,2,1,0,0,0,1,0.0,1,0,0.99,OK
+2,dual_gp4,only,2,1,0,0,1,0,100.0,0,0,100.0,OK
+3,panda_three,T1 (ready→wall1),3,3,1,0,0,2,33.3,0,0,1.48,OK
+4,panda_three,T2 (wall1→shelf),3,3,1,0,0,2,33.3,1,0,1.48,OK
+5,panda_four_bins,T1 (up→4b_1),4,6,2,1,2,1,83.3,0,0,5.66,OK
+6,panda_four_bins,T2 (4b_1→4b_2),4,6,4,0,2,0,100.0,0,0,100.0,OK
+7,panda_four_bins,T3 (4b_2→3b_1),4,6,4,1,0,1,83.3,0,0,5.66,OK
+8,panda_four,T1 (ready→down),4,6,6,0,0,0,100.0,0,0,100.0,OK
+9,panda_four,T2 (down→front),4,6,1,2,1,2,66.7,0,0,2.91,OK

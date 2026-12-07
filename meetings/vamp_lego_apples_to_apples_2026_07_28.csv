@@ -1,0 +1,13 @@
+task,vamp_adg_s,vamp_shortcut_s,vamp_total_s,vamp_col_checks,vamp_type2_edges,vamp_makespan_s,apex_baseline_s,apex_kds_s,kds_speedup_internal,kds_vs_vamp_slower
+cliff,2.19,1.01,3.20,10586,57,167.4,21.54,4.36,4.94,1.36
+vessel,3.89,1.02,4.91,8127,149,346.4,46.05,14.94,3.08,3.04
+big_chair,59.85,5.21,65.06,8135,818,1950.9,900,224.39,4.01,3.45
+rss,8.42,5.04,13.46,34439,189,604.6,109.59,30.04,3.65,2.23
+guitar,0.84,1.01,1.85,10089,?,?,41.00,8.98,4.57,4.86
+R,2.12,1.03,3.15,9382,?,?,27.87,6.32,4.41,2.01
+S,2.03,1.01,3.04,10088,?,?,24.82,7.96,3.12,2.62
+bridge,INFEASIBLE,,,,,,79.27,19.24,4.12,
+fish_high,INFEASIBLE,,,,,,61.63,15.23,4.05,
+stairs_rotated,INFEASIBLE,,,,,,19.72,5.20,3.79,
+faucet,PLAN_FAIL,,,,,,21.39,4.99,4.29,
+TOTAL_7_completed,79.34,15.33,94.67,90846,,,>1170.87,297.00,3.94,3.14

@@ -1,0 +1,9 @@
+env,task,pair,T,radius,case_c_density,always_overlap,sometimes_overlap,never_overlap,prunable_pct
+panda_two,coop_down_left_push,0-1,93,0.1,0.7405405405405405,0,17,64,79.01234567901234
+panda_two,coop_down_tiled_up,0-1,117,0.1,0.8197424892703863,0,16,65,80.24691358024691
+panda_two,coop_down_twist_left,0-1,150,0.1,0.7926421404682275,0,20,61,75.30864197530865
+panda_two,coop_up_left_push,0-1,108,0.1,0.5720930232558139,0,14,67,82.71604938271605
+panda_two,coop_up_mirror,0-1,144,0.1,0.6236933797909407,0,7,74,91.35802469135803
+panda_two,coop_up_mirror_down,0-1,92,0.1,0.7923497267759563,0,10,71,87.65432098765432
+panda_four,center_tiled_mess,0-3,177,0.1,0.8073654390934845,0,10,71,87.65432098765432
+panda_four,center_tiled_mess,1-2,177,0.1,0.7648725212464589,0,7,74,91.35802469135803

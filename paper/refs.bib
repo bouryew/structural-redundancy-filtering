@@ -1,0 +1,113 @@
+% ============================================================
+% References for Structural Redundancy Filtering paper
+% 精簡版 (2026-10-05): 只留你實際讀過或會直接 cite 的
+% ============================================================
+
+% -------- Baselines (你自己 code 跑過) --------
+@inproceedings{apex2025,
+  title={{APEX-MR}: Multi-Robot Asynchronous Planning and Execution for Cooperative Assembly},
+  author={Huang, Philip and Liu, Ruixuan and Aggarwal, Shobhit and Liu, Changliu and Li, Jiaoyang},
+  booktitle={Robotics: Science and Systems (RSS)},
+  year={2025},
+  note={Carnegie Mellon University; arXiv:2503.15836.}
+}
+
+@inproceedings{mrshortcut2025,
+  title={Benchmarking Shortcutting Techniques for Multi-Robot-Arm Motion Planning},
+  author={Huang, Philip and Aggarwal, Shobhit and Liu, Ruixuan and Liu, Changliu and Li, Jiaoyang},
+  booktitle={IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)},
+  year={2025},
+  note={arXiv:2508.05027. TODO: verify full author list.}
+}
+
+@article{vampmr2026,
+  title={{VAMP-MR}: Vector-Accelerated Motion Planning and Execution for Multi-Robot-Arms},
+  author={Huang, Philip and others},
+  journal={arXiv preprint arXiv:2607.13478},
+  year={2026},
+  note={AAAI 2026 Workshop on Multi-Agent Path Finding (WoMAPF). TODO: verify.}
+}
+
+% -------- Hardware acceleration (背景引用) --------
+@inproceedings{thomason2024vamp,
+  title={Motions in Microseconds via Vectorized Sampling-Based Planning},
+  author={Thomason, Wil and Kingston, Zachary and Kavraki, Lydia E.},
+  booktitle={2024 IEEE International Conference on Robotics and Automation (ICRA)},
+  pages={8749--8756},
+  year={2024}
+}
+
+@article{motes2026multirobot,
+  title={Multi-Robot Motions in Milliseconds: Vector-Accelerated Primitives for Sampling-Based Planning},
+  author={Motes, James D. and Morales, Marco and Amato, Nancy M.},
+  journal={arXiv preprint arXiv:2604.23960},
+  year={2026}
+}
+
+% -------- Digital twin (motivation anchor) --------
+@inproceedings{mu2025robotwin,
+  title={RoboTwin: Dual-Arm Robot Benchmark with Generative Digital Twins},
+  author={Mu, Yao and Chen, Tianxing and Chen, Zanxin and Peng, Shijia and Lan, Zhiqian and Gao, Zeyu and Liang, Zhixuan and Yu, Qiaojun and Zou, Yude and Xu, Mingkun and Lin, Lunkai and Xie, Zhiqiang and Ding, Mingyu and Luo, Ping},
+  booktitle={IEEE Conference on Computer Vision and Pattern Recognition (CVPR) Highlight},
+  year={2025}
+}
+
+% -------- TPG origin (§2.1 cite) --------
+@inproceedings{honig2016tpg,
+  title={Multi-Agent Path Finding with Kinematic Constraints},
+  author={H{\"o}nig, Wolfgang and Kumar, T. K. Satish and Cohen, Liron and Ma, Hang and Xu, Hong and Ayanian, Nora and Koenig, Sven},
+  booktitle={Proceedings of the International Conference on Automated Planning and Scheduling (ICAPS)},
+  volume={26},
+  pages={477--485},
+  year={2016}
+}
+
+% -------- Classical broad-phase CD (§2.2 cite) --------
+@inproceedings{gottschalk1996obbtree,
+  title={{OBBTree}: A Hierarchical Structure for Rapid Interference Detection},
+  author={Gottschalk, Stefan and Lin, Ming C. and Manocha, Dinesh},
+  booktitle={Proceedings of the 23rd Annual Conference on Computer Graphics and Interactive Techniques (SIGGRAPH)},
+  pages={171--180},
+  year={1996}
+}
+
+@inproceedings{cohen1995icollide,
+  title={{I-COLLIDE}: An Interactive and Exact Collision Detection System for Large-Scale Environments},
+  author={Cohen, Jonathan D. and Lin, Ming C. and Manocha, Dinesh and Ponamgi, Madhav K.},
+  booktitle={Proceedings of the ACM Symposium on Interactive 3D Graphics},
+  pages={189--196},
+  year={1995}
+}
+
+% -------- Classical articulated CCD (§2.4 cite) --------
+@techreport{redon2004ccd,
+  title={Fast Continuous Collision Detection for Articulated Models},
+  author={Redon, Stephane and Kheddar, Abderrahmane and Coquillart, Sabine},
+  institution={University of North Carolina at Chapel Hill},
+  number={TR03-038},
+  year={2004}
+}
+
+@inproceedings{taubig2012ccd,
+  title={Real-time Continuous Collision Detection for Mobile Manipulators---A General Approach},
+  author={T{\"a}ubig, Holger and Frese, Udo},
+  booktitle={IEEE-RAS International Conference on Humanoid Robots (Humanoids)},
+  year={2012}
+}
+
+% -------- Concurrent work (§2 cite) --------
+@article{markowicz2026mrspite,
+  title={{MR-SPITE}: Accelerating Multi-Robot Conflict Scans via Hierarchical Swept-Volume Approximations},
+  author={Markowicz, Marta and Motes, James and Morales, Marco and Amato, Nancy M.},
+  journal={arXiv preprint arXiv:2609.23928},
+  year={2026}
+}
+
+% -------- Collision detection library (你 code 用的) --------
+@inproceedings{pan2012fcl,
+  title={{FCL}: A general purpose library for collision and proximity queries},
+  author={Pan, Jia and Chitta, Sachin and Manocha, Dinesh},
+  booktitle={2012 IEEE International Conference on Robotics and Automation (ICRA)},
+  pages={3859--3866},
+  year={2012}
+}

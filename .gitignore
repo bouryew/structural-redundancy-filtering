@@ -1,0 +1,44 @@
+# Credentials
+gurobi.lic
+*.lic
+.env
+*.key
+
+# LaTeX aux
+paper/*.aux
+paper/*.log
+paper/*.bbl
+paper/*.blg
+paper/*.out
+paper/*.synctex.gz
+paper/*.toc
+paper/*.fls
+paper/*.fdb_latexmk
+
+# Build outputs
+build/
+devel/
+install/
+*.o
+*.so
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Office temp / lockfiles
+~$*
+*.tmp
+
+# Backups
+*.bak
+*.bak_*
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

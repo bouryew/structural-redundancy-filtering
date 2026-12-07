@@ -1,0 +1,4 @@
+env,arms,n_traj,n_pairs,t2_walks,t2_events,t3_walks,t3_events,t3_ops,pairs_per_traj,expected_pairs,t1_prune_rate,t2_prune_rate,t2_events_per_walk,t3_events_per_walk
+panda_two,2,30,30,29,474,29,198,41310,1.0,1.0,0.033,0.0,16.345,6.828
+panda_three,3,29,87,79,1880,77,621,276615,3.0,3.0,0.092,0.025,23.797,8.065
+panda_four,4,30,180,106,821,81,124,157545,6.0,6.0,0.411,0.236,7.745,1.531

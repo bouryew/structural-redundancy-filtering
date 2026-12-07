@@ -1,0 +1,11 @@
+task,mr_shortcut_s,vamp_mr_s,winner,ratio,notes
+panda_two_coop_down_coop_up,2.000,3.508531,mr-shortcut,1.76,mr-shortcut faster
+dual_gp4_left_forward_left_push,FAIL,4.987805,vamp-mr,,mr-shortcut fail (env issue)
+panda_three_ready_pose_wall1_pose,1.179,10.621463,mr-shortcut,9.01,killer win
+panda_three_wall1_pose_shelf_0,1.158,PLAN_FAIL,mr-shortcut,,VAMP composite_rrt fail
+panda_four_bins_up_four_bins_1,2.027,6.361646,mr-shortcut,3.14,mr-shortcut faster
+panda_four_bins_four_bins_1_four_bins_2,6.738,8.449920,mr-shortcut,1.25,mr-shortcut faster
+panda_four_bins_four_bins_2_three_bins_1,13.921,6.887114,vamp-mr,2.02,VAMP faster (13.92 anomaly?)
+panda_four_ready_down,2.194,3.944781,mr-shortcut,1.80,mr-shortcut faster
+panda_four_down_front,6.428,8.074746,mr-shortcut,1.26,mr-shortcut faster
+TOTAL,,,mr-shortcut_6/9,3.03_avg_on_wins,

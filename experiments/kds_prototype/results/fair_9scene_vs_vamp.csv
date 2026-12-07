@@ -1,0 +1,10 @@
+scene,name,filter,baseline_ms,static_ms,vamp_ms,kds_cpp_ms,overhead_ms,overhead_method,my_kds_pipeline_ms,vamp_ms_final,winner,speedup
+1,panda_two typical,0.0,164,165.0,26.0,0.032,,n/a,,26.0,N/A (無法算 overhead),
+2,dual_gp4 only,1.0,30,2.9,3.94,0.007,2.9,measured,2.907,3.94,KDS 贏,1.36
+3,panda_three T1,1.0,1480,5.0,162.0,0.037,5.0,measured,5.037,162.0,KDS 贏,32.16
+4,panda_three T2,0.33,3700,3410.0,,0.04,2821.21,estimated,2821.252,,KDS (VAMP fail),
+5,panda_four_bins T1,0.5,7460,3390.0,80.0,0.04,,n/a,,80.0,N/A (無法算 overhead),
+6,panda_four_bins T2,0.67,11760,5180.0,131.0,0.028,1939.1,estimated,1939.132,131.0,VAMP 贏,14.8
+7,panda_four_bins T3,1.0,3150,3.0,83.0,0.024,3.0,measured,3.024,83.0,KDS 贏,27.45
+8,panda_four T1,1.0,680,6.5,18.0,0.03,6.5,measured,6.53,18.0,KDS 贏,2.76
+9,panda_four T2,0.17,4040,4050.0,78.0,0.047,4098.82,estimated,4098.871,78.0,VAMP 贏,52.55

@@ -1,0 +1,11 @@
+task,baseline_ms,kds_3tier_ms,speedup,notes
+T1_panda_two,158.392767,158.316617,1.000,tie (baseline already fast)
+T1_panda_three,3601.460063,3480.875031,1.035,small win
+T2_panda_three,3577.062852,3478.680705,1.028,small win
+T1_panda_four_bins,7109.673053,3482.798806,2.041,2x speedup
+T2_panda_four_bins,7087.263450,3482.656714,2.035,2x speedup
+T3_panda_four_bins,7164.405608,2758.118122,2.598,best speedup
+T1_panda_four,655.465467,321.571144,2.038,2x speedup
+T2_panda_four,656.236359,325.703779,2.015,2x speedup
+AVG_5_wins,5734.608787,2714.169513,2.145,avg on 5/8 speedup tasks
+AVG_all_8,3751.244952,2186.090114,1.716,avg on all 8 tasks

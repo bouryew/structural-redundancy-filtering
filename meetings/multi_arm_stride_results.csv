@@ -1,0 +1,9 @@
+env,arm_count,stride,t2_walks,t2_events,t2_ops,t3_walks,t3_events,t3_ops
+panda_two,2,1,19,279,307,19,127,24867
+panda_two,2,2,19,144,149,19,72,12069
+panda_two,2,4,19,66,70,19,43,5670
+panda_two,2,8,19,30,30,18,23,2430
+panda_four,4,1,62,387,1409,46,67,84240
+panda_four,4,2,62,207,693,44,37,40095
+panda_four,4,4,62,110,327,38,26,16686
+panda_four,4,8,62,56,150,31,17,6480

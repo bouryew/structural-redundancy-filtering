@@ -1,0 +1,10 @@
+task,filter%,baseline_ms,static_ms,vamp_ms,cascade_ms,combined_ms,week1_winner
+panda_two ready→twist_left,0,164,165,26,140.9,22.3,VAMP
+dual_gp4 random1→random2,100,30,2.9,3.94,3.5,1.7,AABB
+panda_three ready→wall1,100,1480,5,162,5.8,9.6,AABB
+panda_three wall1→shelf_0 (hard),33,3700,3410,,3085.2,FAIL,AABB (VAMP fail)
+panda_four_bins up→4b_1,50,7460,3390,80,2814.0,25.5,VAMP
+panda_four_bins 4b_1→4b_2,67,11760,5180,131,4663.3,18.5,VAMP
+panda_four_bins 4b_2→3b_1,100,3150,3,83,3.6,5.7,AABB
+panda_four ready→down,100,680,6.5,18,7.3,2.4,AABB
+panda_four down→front (low),17,4040,4050,78,3582.4,50.6,VAMP

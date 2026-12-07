@@ -1,0 +1,609 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{amsthm}
+\newtheorem{theorem}{Theorem}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{enumitem}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+% =====================================================================
+% TITLE
+% =====================================================================
+\title{Structural Redundancy Filtering for Coordinated Multi-Arm Motion Planning}
+
+\author{\IEEEauthorblockN{Roy [Surname]}
+\IEEEauthorblockA{\textit{Department of [XXX]} \\
+\textit{National Taiwan University of Science and Technology}\\
+Taipei, Taiwan \\
+bouryewdx@gmail.com}
+\and
+\IEEEauthorblockN{[Advisor Name]}
+\IEEEauthorblockA{\textit{Department of [XXX]} \\
+\textit{National Taiwan University of Science and Technology}\\
+Taipei, Taiwan \\
+[advisor email]}
+}
+
+\maketitle
+
+% =====================================================================
+% ABSTRACT (先跳過, 全文寫完再回來寫)
+% =====================================================================
+\begin{abstract}
+[TODO: Abstract will be written last, after all sections are finalized.]
+\end{abstract}
+
+\begin{IEEEkeywords}
+[TODO: Keywords]
+\end{IEEEkeywords}
+
+% =====================================================================
+% 1. INTRODUCTION
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+In sampling-based motion planning (SBMP), collision detection (CD) is a dominant runtime cost. In coordinated multi-robot settings, pairwise robot-robot CD queries scale quadratically with the number of robots, while robot-obstacle queries scale only linearly~\cite{motes2026multirobot}. As the number of coordinated arms grows, FCL mesh-level CD queries come to dominate end-to-end runtime, making planning throughput---not physical execution---the practical bottleneck of modern simulation-heavy robotics workflows.
+
+This bottleneck manifests concretely across two settings:
+(i) \emph{simulation-based scenario generation for imitation learning}, where recent works such as RoboTwin~\cite{mu2025robotwin} generate diverse dual-arm scenarios in simulation, and large-scale IL pipelines rely on thousands of collision-verified trajectory rollouts;
+(ii) \emph{planning-heavy multi-robot coordination}, where solvers repeatedly evaluate candidate motion plans over dozens of arms in a shared workspace, and per-planning-iteration CD dominates end-to-end runtime.
+In both, planning-time CD is what limits throughput and thus what can be built and evaluated.
+
+Recent coordinated multi-arm motion planners such as APEX-MR~\cite{apex2025}, mr-shortcut~\cite{mrshortcut2025}, and VAMP-MR~\cite{vampmr2026} adopt the \emph{Temporal Plan Graph} (TPG)---a representation of temporal dependencies among coordinated agents that enables asynchronous execution and shortcut smoothing. However, these TPG-based planners dispatch mesh-level CD via FCL~\cite{pan2012fcl} for essentially every candidate pair, without a systematic broad-phase mechanism to identify and skip pairs that are structurally guaranteed to be collision-free.
+
+Existing CD acceleration falls into two orthogonal categories: (a) \emph{per-pair} acceleration via hardware parallelism (SIMD~\cite{thomason2024vamp,motes2026multirobot}), achieving up to $1415\times$ validation speedups on multi-robot scenarios~\cite{motes2026multirobot}; and (b) \emph{framework-specific} optimizations---such as planner-internal lazy collision checking or custom validity-check scheduling---tightly coupled to a particular planner's internal data structures, which require re-implementation to move between planners. Neither category addresses the orthogonal \emph{broad-phase} question: which pairwise CD queries are structurally guaranteed to return ``no collision'' and can be skipped entirely, regardless of the per-pair CD cost or the underlying planner? Although our filter reads TPG-encoded temporal information, it treats TPG as a \emph{shared representation} across many coordinated planners rather than a particular planner's internal structure; the same filter plugs into multiple planners without modification. Classical broad-phase methods (BVH, sweep-and-prune, spatial hashing) are well established in single-object CD. Concurrent work (MR-SPITE~\cite{markowicz2026mrspite}) applies motion-segment-level swept-volume bounds to multi-robot conflict scans on mobile-robot teams. The question of broad-phase pruning at \emph{per-link} granularity for TPG-based coordinated multi-arm planning, however, remains open; our filter addresses this gap.
+
+The core inefficiency is this: in TPG-based coordinated multi-arm planning, a large fraction of pairwise CD queries dispatched to FCL mesh-level CD are structurally guaranteed to return ``no collision'' before the query is ever issued, yet the planner has no mechanism to recognize this guarantee. The queries are therefore wasted---computation is spent determining the obvious. This waste follows from \emph{structural redundancies} in articulated-robot coordination that current planners do not exploit. We identify three such redundancies, each a distinct source of guaranteed-wasted queries and each exploitable as a broad-phase pruning opportunity:
+
+\begin{enumerate}[label=\arabic*),leftmargin=*,itemsep=2pt,topsep=2pt]
+    \item \textbf{Spatial redundancy.} Two arms whose entire trajectory swept-volumes are disjoint can never collide; their pairwise CD queries are provably wasted.
+    \item \textbf{Temporal redundancy.} Even when swept-volumes overlap, the time-varying axis-aligned bounding boxes (AABBs) of the two arms overlap only in short windows; CD queries outside these windows are wasted.
+    \item \textbf{Geometric-hierarchical redundancy.} Even when arm-level AABBs overlap, the $8 \times 8 = 64$ pairs of individual link segments mostly remain spatially separated; per-segment decomposition further prunes.
+\end{enumerate}
+
+These redundancies are not framework artifacts; they follow from the kinematic structure of articulated robots and the temporal structure of TPG-based coordination. We state them for fixed-base articulated arms, the setting in which we evaluate; the same structural pattern extends to broader multi-articulated-robot systems such as mobile manipulators, humanoids, snake robots, and multi-finger hands.
+
+In summary, we make three contributions:
+\begin{enumerate}[label=\arabic*),leftmargin=*,itemsep=2pt,topsep=2pt]
+    \item We identify and empirically quantify three structural redundancies in TPG-based coordinated multi-arm CD: spatial, temporal, and geometric-hierarchical.
+    \item We propose the \emph{3-Tier Cascade Filter}, a framework-agnostic broad-phase filter with three tiers, each exploiting one redundancy, requiring no planner modification.
+    \item We instantiate the filter on coordinated multi-arm motion planning as the \emph{experimental vehicle}. When integrated with APEX-MR, the filter reduces FCL mesh-level CD calls by up to $78\%$ and achieves up to $7.34\times$ end-to-end ADG-construction speedup across 11 LEGO assembly tasks (mean $4.79\times$ over the 10 completed tasks), including enabling completion of a task that the baseline cannot finish within budget. The filter is additionally shown to \emph{compose} with the SIMD-accelerated baseline VAMP-MR, eliminating CD work that is algorithmically distinct from what SIMD accelerates, though the precomputation cost is amortized only on sufficiently long planning episodes.
+\end{enumerate}
+
+The remainder of the paper is organized as follows.
+Section~\ref{sec:related} reviews related work in coordinated motion planning, broad-phase collision detection, and hardware-accelerated collision detection.
+Section~\ref{sec:method} presents the 3-Tier Cascade Filter and its integration with TPG-based planners.
+Section~\ref{sec:experiments} presents the experimental setup and results.
+Section~\ref{sec:discussion} discusses generalization to non-arm articulated systems, limitations, and future work.
+Section~\ref{sec:conclusion} concludes.
+
+% =====================================================================
+% 2. RELATED WORK  (outline only)
+% =====================================================================
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Simulation-Heavy Robotics Workflows}
+The practical urgency of collision-detection throughput has been amplified by recent simulation-heavy workflows that generate large volumes of trajectories for downstream learning. RoboTwin~\cite{mu2025robotwin} generates diverse dual-arm expert demonstrations via LLM-driven task decomposition and screw-motion-based collision-free trajectory planning, benchmarking 14 tasks with $20$--$100$ expert demonstrations each; follow-up scaling in the generative-digital-twin direction has subsequently targeted much larger expert datasets. Large-scale imitation-learning pipelines in general rely on CD at planning time to validate trajectories before execution, and the per-planning-iteration CD cost becomes the practical throughput bottleneck for such pipelines.
+
+\subsection{Hardware-Accelerated Collision Detection}
+Collision detection can be accelerated at the \emph{per-pair} level via hardware parallelism. VAMP~\cite{thomason2024vamp} compiles CD queries into CPU SIMD instructions, achieving over $500\times$ speedup over the prior state of the art for single-arm motion planning across 7--14 DoF robots. Motes~et~al.~\cite{motes2026multirobot} extend VAMP to the multi-robot setting with two vector-accelerated primitives (motion validation and find-first-conflict), reporting up to $1415\times$ speedup in multi-robot validation time and up to $1492\times$ planning speedup over FCL. These methods accelerate the cost of each individual query but do not reduce the \emph{number} of queries dispatched.
+
+\subsection{Coordinated Multi-Arm Motion Planning}
+Coordinated motion planning for multiple arms sharing a workspace requires reasoning about pairwise collisions across time. The \emph{Temporal Plan Graph} (TPG), introduced by H\"onig et al.~\cite{honig2016tpg} in the context of multi-agent path finding with kinematic constraints, has since been widely adopted as a representation that encodes temporal dependencies among coordinated agents, enabling asynchronous execution and post-hoc shortcut smoothing of individually planned trajectories. APEX-MR~\cite{apex2025} extends TPG into an Activity Dependency Graph (ADG) to coordinate dual-arm LEGO-assembly tasks consisting of tens of sequenced activities. mr-shortcut~\cite{mrshortcut2025} applies shortcut smoothing directly on TPG for coordinated arm pairs. VAMP-MR~\cite{vampmr2026} combines TPG-based coordination with SIMD-accelerated per-pair CD for multi-arm scenes.
+
+A common property of these TPG-based planners is that candidate pairwise CD queries are dispatched directly to a mesh-level CD backend---typically FCL~\cite{pan2012fcl}---for every pair, with no systematic broad-phase mechanism to identify structurally guaranteed collision-free pairs upstream.
+
+\subsection{Broad-Phase Collision Detection}
+Classical broad-phase methods---including bounding-volume hierarchies (BVH)~\cite{gottschalk1996obbtree}, sweep-and-prune~\cite{cohen1995icollide}, and spatial hashing---are well established in single-object and single-articulated-body collision detection, where they decompose expensive mesh-level queries into cheap bounding-volume overlap tests. These methods are typically formulated for \emph{static} geometric queries. Extending them to time-varying trajectories under multi-robot coordination is the broad-phase question we address and that has been the subject of recent concurrent work discussed next.
+
+The MR-SPITE framework~\cite{markowicz2026mrspite} applies conservative swept-volume bounds to synchronized multi-robot paths. It partitions each path into motion segments, assigns conservative bounds to each segment, and prunes temporally overlapping segment pairs whose bounds are disjoint; unresolved windows are passed to the underlying collision checker. MR-SPITE operates at motion-segment granularity and is evaluated on 16-Fetch-robot teams under an ARC-style conflict-based planner combined with PRM and VAMP, reporting a paired median conflict-scan speedup of $7.18\times$ and a $57\%$ reduction in median planning time relative to the baseline PRM+VAMP configuration.
+
+% =====================================================================
+% 3. METHOD  (skeleton)
+% =====================================================================
+\section{The 3-Tier Cascade Filter}
+\label{sec:method}
+
+\subsection{Problem Setting}
+\label{sec:problem}
+We consider a coordinated motion planning setting with $N$ articulated arms sharing a workspace. Each arm $a \in \{1, \dots, N\}$ is modeled as a kinematic chain with $L$ link reference points (we use $L=9$: the base, 7 joint origins, and the flange tip). Given a candidate joint-space trajectory of $T$ waypoints $\{q_a^{(t)}\}_{t=1}^{T}$ at times $\{\tau^{(t)}\}_{t=1}^{T}$, forward kinematics maps each waypoint to link positions $p_{a,\ell}^{(t)} \in \mathbb{R}^3$ for $\ell = 1, \dots, L$. The underlying TPG~\cite{honig2016tpg} coordinates these trajectories across arms by encoding temporal precedences between activities.
+
+The planner's correctness requires validating, for every ordered pair of arms $(a, b)$ and every pair of waypoints $(t_a, t_b)$ coupled by TPG, whether the two arm configurations $(q_a^{(t_a)}, q_b^{(t_b)})$ collide. Baseline TPG-based planners dispatch each such query to a mesh-level CD backend (FCL~\cite{pan2012fcl}) directly. We define a \emph{broad-phase filter} as a function
+\[
+\Phi : \text{pair} \to \{\textsc{prune}, \textsc{forward}\}
+\]
+that classifies each candidate pair as either structurally guaranteed collision-free (\textsc{prune}) or forwarded to the mesh-level backend (\textsc{forward}). The filter is \emph{sound} if no colliding pair is ever \textsc{prune}d. The goal is to design $\Phi$ that is sound, cheap to evaluate, and \textsc{prune}s as many pairs as possible.
+
+\subsection{Structural Redundancies: A Formal View}
+\label{sec:redundancies}
+We identify three sufficient conditions under which a pair's collision is structurally impossible, each yielding one tier of the cascade.
+
+\textbf{Spatial.} Let $B_a$ denote the axis-aligned bounding box over the union of link positions across all waypoints of arm $a$, inflated by a conservative margin $r > 0$:
+\[
+B_a = \mathrm{AABB}\!\left( \bigcup_{t, \ell} p_{a,\ell}^{(t)} \right) \oplus r,
+\]
+where $\oplus r$ denotes isotropic inflation by $r$. If $B_a \cap B_b = \emptyset$, then no configuration $(q_a^{(t_a)}, q_b^{(t_b)})$ along the trajectory can collide: the entire swept volumes are disjoint.
+
+\textbf{Temporal.} Let $W_a^{(t)}$ denote the per-waypoint whole-arm inflated AABB:
+\[
+W_a^{(t)} = \mathrm{AABB}\!\left( \bigcup_{\ell} p_{a,\ell}^{(t)} \right) \oplus r.
+\]
+Even if $B_a \cap B_b \neq \emptyset$, the time-varying boxes $W_a^{(t_a)}$ and $W_b^{(t_b)}$ overlap only within short windows of $(t_a, t_b)$. Any pair of waypoints $(t_a, t_b)$ for which $W_a^{(t_a)} \cap W_b^{(t_b)} = \emptyset$ is guaranteed collision-free.
+
+\textbf{Geometric-hierarchical.} Each arm occupies substantially less volume than its whole-robot bounding box. We bound the capsule for each kinematic chain segment (between two consecutive link reference points) by an inflated AABB:
+\[
+S_{a,s}^{(t)} = \mathrm{AABB}(p_{a,\ell_s}^{(t)}, p_{a,\ell_{s+1}}^{(t)}) \oplus r,
+\]
+where $s$ indexes the $L-1$ segments. Collision between arms $a$ and $b$ at waypoints $(t_a, t_b)$ requires the existence of at least one segment pair $(s_a, s_b)$ with $S_{a,s_a}^{(t_a)} \cap S_{b,s_b}^{(t_b)} \neq \emptyset$. If no such segment pair overlaps, the configurations are guaranteed collision-free.
+
+\textbf{Soundness guarantees.} Each tier admits a provable soundness statement. We assume that for every arm $a$ and every link $\ell$, the physical mesh of link $\ell$ is contained within a capsule of radius $r_\ell \leq r$ around the forward-kinematic reference point $p_{a,\ell}^{(t)}$ at every waypoint $t$.
+
+\begin{theorem}[Tier 1 soundness]
+\label{thm:t1}
+If $B_a \cap B_b = \emptyset$, then no configuration pair $(q_a^{(t_a)}, q_b^{(t_b)})$ along the trajectories results in collision between arms $a$ and $b$.
+\end{theorem}
+\begin{proof}
+By construction, $B_a = \mathrm{AABB}(\{p_{a,\ell}^{(t)}\}_{t,\ell}) \oplus r$, so every link reference point $p_{a,\ell}^{(t)}$ lies in $B_a$ and the $r$-inflation guarantees that the capsule around $p_{a,\ell}^{(t)}$ (of radius $r_\ell \leq r$) is also contained in $B_a$. The same holds for arm $b$. Disjoint $B_a, B_b$ therefore imply disjoint capsule unions at every waypoint pair, hence no collision.
+\end{proof}
+
+\begin{theorem}[Tier 2 soundness]
+\label{thm:t2}
+If $W_a^{(t_a)} \cap W_b^{(t_b)} = \emptyset$ for a waypoint pair $(t_a, t_b)$, then $(q_a^{(t_a)}, q_b^{(t_b)})$ is collision-free.
+\end{theorem}
+\begin{proof}
+$W_a^{(t_a)}$ bounds the union of all inflated link capsules of arm $a$ at $t_a$ by the same argument as Theorem~\ref{thm:t1}. Empty intersection of the whole-arm AABBs rules out any capsule overlap and hence collision.
+\end{proof}
+
+\begin{theorem}[Tier 3 soundness via segment AABBs]
+\label{thm:t3}
+If no segment pair $(s_a, s_b)$ satisfies $S_{a,s_a}^{(t_a)} \cap S_{b,s_b}^{(t_b)} \neq \emptyset$, then $(q_a^{(t_a)}, q_b^{(t_b)})$ is collision-free.
+\end{theorem}
+\begin{proof}
+For segment $s_a$ of arm $a$, $S_{a,s_a}^{(t_a)}$ bounds the inflated capsule swept between link points $\ell_{s_a}$ and $\ell_{s_a+1}$ at $t_a$: the AABB covers both endpoints, and the $r$-inflation covers the capsule radius. The union $\bigcup_{s_a} S_{a,s_a}^{(t_a)}$ therefore contains the entire physical body of arm $a$ at $t_a$. If no segment pair overlaps, the bodies are spatially separated and hence collision-free.
+\end{proof}
+
+A point-based alternative---inflating each link \emph{point} rather than each segment---violates Theorem~\ref{thm:t3} because a collision whose contact lies strictly inside a link segment (between two joint origins) is not bounded by any individual point-AABB. Our segment-based formulation closes this gap by construction.
+
+\begin{algorithm}[t]
+\caption{\textsc{Precompute}: per-episode geometry construction}
+\label{alg:precompute}
+\begin{algorithmic}[1]
+\Require Trajectories $\{q_a^{(t)}\}$ for arms $a \in \{1,\dots,N\}$ and waypoints $t \in \{1,\dots,T\}$; capsule radius $r$
+\Ensure Static AABBs $\{B_a\}$, whole-arm AABBs $\{W_a^{(t)}\}$, segment AABBs $\{S_{a,s}^{(t)}\}$
+\For{$a \in \{1,\dots,N\}$}
+    \For{$t \in \{1,\dots,T\}$}
+        \For{$\ell \in \{1,\dots,L\}$}
+            \State $p_{a,\ell}^{(t)} \gets \textsc{FK}(q_a^{(t)}, \ell)$ \Comment{forward kinematics}
+        \EndFor
+    \EndFor
+    \State $B_a \gets \mathrm{AABB}\bigl(\{p_{a,\ell}^{(t)}\}_{t,\ell}\bigr) \oplus r$ \Comment{Tier 1}
+    \For{$t \in \{1,\dots,T\}$}
+        \State $W_a^{(t)} \gets \mathrm{AABB}\bigl(\{p_{a,\ell}^{(t)}\}_{\ell}\bigr) \oplus r$ \Comment{Tier 2}
+        \For{$s \in \{1,\dots,L-1\}$}
+            \State $S_{a,s}^{(t)} \gets \mathrm{AABB}\bigl(p_{a,\ell_s}^{(t)}, p_{a,\ell_{s+1}}^{(t)}\bigr) \oplus r$ \Comment{Tier 3}
+        \EndFor
+    \EndFor
+\EndFor
+\State \Return $\{B_a\}, \{W_a^{(t)}\}, \{S_{a,s}^{(t)}\}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Tier 1 --- Static Swept-Volume AABB}
+\label{sec:tier1-method}
+Tier 1 is a one-time, per-episode test. For each arm $a$, we precompute $B_a$ by iterating once over all waypoints of its trajectory. For a candidate pair $(a, b)$, Tier 1 returns \textsc{prune} iff $B_a \cap B_b = \emptyset$, implemented as six scalar comparisons on the AABB extents. The precompute cost is $O(TL)$ per arm; the query is $O(1)$ per pair.
+
+Tier 1 exploits what we call \emph{spatial redundancy}: when the two arms' entire operational regions are disjoint over the planning episode, the quadratic sweep of pair queries can be eliminated upstream of any time or geometry reasoning. On the APEX-MR LEGO benchmark, Tier 1 alone eliminates on average $31.6\%$ of candidate pairs with zero additional per-waypoint work.
+
+\subsection{Tier 2 --- Arm-Level Time-Varying AABB}
+\label{sec:tier2-method}
+For pairs that survive Tier 1, Tier 2 refines the test to the time dimension. We precompute, for each arm $a$ and each waypoint $t$, the inflated whole-arm box $W_a^{(t)}$. Rather than evaluating all $T^2$ pairs $(t_a, t_b)$ exhaustively, we exploit the temporal structure of the trajectory: as $t_a$ and $t_b$ advance synchronously, the overlap predicate $W_a^{(t_a)} \cap W_b^{(t_b)} \neq \emptyset$ changes state at a small set of \emph{events}. The cascade walks forward through the paired trajectory, tracking only these events; between events, the predicate is known.
+
+Concretely, for each paired-waypoint stride, we test the current $W_a^{(t_a)}$ against $W_b^{(t_b)}$ and record overlap entry and exit events. The number of such events per walk is bounded above by $2W$ in the worst case (one entry and one exit per waypoint). In practice, as the experiments show, the measured events average roughly one per walk on APEX-MR, an order of magnitude below the pseudo-algebraic bound, confirming that temporal overlap is sparse.
+
+If the entire paired walk yields zero overlap events, Tier 2 returns \textsc{prune}. Otherwise it exposes the overlap time windows to Tier 3.
+
+\subsection{Tier 3 --- Per-Segment Time-Varying AABB}
+\label{sec:tier3-method}
+For pairs reaching Tier 3, we expand the test from whole-arm to per-link capsule segments. With $L=9$ link reference points per arm, we form $L-1 = 8$ consecutive capsule segments, each bounded by an AABB that covers the full capsule swept volume between the two endpoint link positions, inflated by $r$. Within the overlap time windows exposed by Tier 2, Tier 3 iterates over the $8 \times 8 = 64$ segment-pair AABB tests and applies the same event-driven walk at per-segment granularity.
+
+Formally, for segment $s$ (between link points $\ell_s$ and $\ell_{s+1}$) of arm $a$ at waypoint $t$, the AABB is
+\[
+S_{a,s}^{(t)} = \mathrm{AABB}(p_{a,\ell_s}^{(t)}, p_{a,\ell_{s+1}}^{(t)}) \oplus r.
+\]
+If no segment-pair overlap event is observed within the Tier 2 windows, Tier 3 returns \textsc{prune}. Otherwise the pair is \textsc{forward}ed to the mesh-level CD backend, which performs the final narrow-phase decision.
+
+\textbf{Why segment-level, not point-level.} An earlier formulation inflated each individual link point by $r$ and tested $9 \times 9 = 81$ point-AABB pairs. This is faster per iteration but can miss collisions whose contact point lies in the interior of a capsule segment, between two link joint origins. We verified empirically that the point-based variant exhibits a small but nonzero unsound rate, while the segment-based variant above is sound by construction and in practice yields lower end-to-end wall-clock due to the smaller $8 \times 8 = 64$ iteration count per waypoint.
+
+\textbf{Optimal per-link radius.} Instead of a single global $r$, the per-link capsule radius can be set from the URDF link envelope. Let $\rho_\ell$ denote the minimal radius such that the mesh of link $\ell$ is contained in a capsule of radius $\rho_\ell$ around its forward-kinematic reference point. Define the per-segment radius $r_s = \max(\rho_{\ell_s}, \rho_{\ell_{s+1}})$.
+
+\begin{theorem}[Minimal per-segment inflation]
+\label{thm:adaptive}
+The segment AABB $S_{a,s}^{(t)} = \mathrm{AABB}(p_{a,\ell_s}^{(t)}, p_{a,\ell_{s+1}}^{(t)}) \oplus r_s$ with $r_s = \max(\rho_{\ell_s}, \rho_{\ell_{s+1}})$ is the \emph{minimal} isotropic inflation that remains sound (contains the full link capsule swept volume) for segment $s$.
+\end{theorem}
+\begin{proof}
+Soundness requires $S_{a,s}^{(t)}$ to contain every point on the capsule of radius $\rho_{\ell_s}$ around $p_{a,\ell_s}^{(t)}$ and the capsule of radius $\rho_{\ell_{s+1}}$ around $p_{a,\ell_{s+1}}^{(t)}$. Any inflation $r' < \max(\rho_{\ell_s}, \rho_{\ell_{s+1}})$ fails on the endpoint with the larger $\rho$. Conversely, $r_s = \max(\rho_{\ell_s}, \rho_{\ell_{s+1}})$ covers both endpoints and, by convexity of the inflated bounding box, also covers the segment interior.
+\end{proof}
+
+A global $r \geq \max_\ell \rho_\ell$ is sufficient but not minimal: segments bordered by narrow links are over-inflated, causing spurious overlap events. The per-segment assignment of Theorem~\ref{thm:adaptive} exactly matches each segment's envelope requirement. Empirically, this reduces over-inflation for narrow links (e.g., the flange tip with $\rho \approx 0.05$\,m) while preserving full soundness; the trade-off against the globally uniform $r = 0.08$\,m choice is examined in the experiments.
+
+\begin{algorithm}[t]
+\caption{\textsc{CascadeFilter}: pair-level broad-phase decision}
+\label{alg:cascade}
+\begin{algorithmic}[1]
+\Require Arm pair $(a, b)$; precomputed $B, W, S$ from Algorithm~\ref{alg:precompute}
+\Ensure Verdict in $\{\textsc{prune}, \textsc{forward}\}$
+\If{$B_a \cap B_b = \emptyset$} \Comment{Tier 1}
+    \State \Return \textsc{prune}
+\EndIf
+\State $\mathcal{E}_2 \gets \emptyset$
+\For{$t \in \{1,\dots,T{-}1\}$} \Comment{Tier 2 synchronized walk}
+    \If{$W_a^{(t)} \cap W_b^{(t)} \neq \emptyset \;\lor\; W_a^{(t+1)} \cap W_b^{(t+1)} \neq \emptyset$}
+        \State $\mathcal{E}_2 \gets \mathcal{E}_2 \cup \{t\}$
+    \EndIf
+\EndFor
+\If{$\mathcal{E}_2 = \emptyset$}
+    \State \Return \textsc{prune} \Comment{Tier 2 no overlap}
+\EndIf
+\For{$t \in \mathcal{E}_2$} \Comment{Tier 3 within Tier 2 windows}
+    \For{$s_a \in \{1,\dots,L{-}1\}$}
+        \For{$s_b \in \{1,\dots,L{-}1\}$}
+            \If{$S_{a,s_a}^{(t)} \cap S_{b,s_b}^{(t)} \neq \emptyset \;\lor\; S_{a,s_a}^{(t+1)} \cap S_{b,s_b}^{(t+1)} \neq \emptyset$}
+                \State \Return \textsc{forward} \Comment{to narrow-phase CD}
+            \EndIf
+        \EndFor
+    \EndFor
+\EndFor
+\State \Return \textsc{prune} \Comment{Tier 3 no overlap}
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Complexity Analysis}
+\label{sec:complexity}
+We summarize the asymptotic cost of the cascade in terms of $N$ arms, $T$ waypoints per activity, and $L$ link reference points.
+
+\textbf{Precompute (Algorithm~\ref{alg:precompute}).} For each arm, forward kinematics costs $O(TL)$; building the Tier~1 static AABB costs $O(TL)$; Tier~2 per-waypoint AABBs cost $O(TL)$ aggregate; Tier~3 per-segment AABBs cost $O(T(L-1)) = O(TL)$. Total precompute: $\Theta(NTL)$ arithmetic and the same storage footprint. Precompute is embarrassingly parallel across arms.
+
+\textbf{Per-pair query (Algorithm~\ref{alg:cascade}).} Tier~1 is a six-scalar comparison: $O(1)$. Tier~2 walks all $T$ waypoints in the worst case: $O(T)$. Tier~3 iterates the $\mathcal{E}_2$ window set, each step testing $(L-1)^2$ segment pairs: $O(|\mathcal{E}_2| \cdot L^2)$, where $|\mathcal{E}_2| \leq T$ in the worst case but is empirically small. The overall worst-case query cost is $O(T + |\mathcal{E}_2| \cdot L^2)$; practical cost is dominated by Tier~1/2 for most pairs.
+
+\textbf{Pseudo-algebraic upper bounds on events.} The Tier~2 event count per walk is at most $2T$ (one entry and one exit per waypoint). The Tier~3 event count is at most $2T(L-1)^2 = 128T$ for $L=9$. Measured events are two orders of magnitude below these bounds across our benchmarks.
+
+\textbf{Memory.} The precomputed cache occupies $O(NTL)$ scalar entries ($6$ floats per AABB). For a 4-arm, $T=100$ workload this is approximately $4 \cdot 100 \cdot 9 \cdot 6 \cdot 8\text{ B} = 173\text{ kB}$ per episode---negligible relative to planner state.
+
+\subsection{Integration with Existing Planners}
+\label{sec:integration}
+The 3-tier cascade is implemented as a \emph{framework-agnostic interceptor} on the CD interface. For each planning episode, the planner provides the candidate trajectories (in APEX-MR as activity-level trajectories; in mr-shortcut as full coordinated trajectories; in VAMP-MR as composite-RRT candidate paths). We precompute $\{B_a\}$, $\{W_a^{(t)}\}$, $\{L_{a,\ell}^{(t)}\}$ once per episode in $O(NTL)$ total work, then intercept each pair query the planner would have dispatched to FCL (or to VAMP-MR's SIMD backend).
+
+For each intercepted query, the cascade applies $T_1 \to T_2 \to T_3$ in order. A \textsc{prune} verdict at any tier short-circuits the remaining tiers and returns ``no collision'' directly to the planner. A \textsc{forward} verdict at Tier 3 passes the query, unchanged, to the planner's original CD backend. No modification to the planner's search strategy, data structures, or termination logic is required. In our implementation, integration with each of APEX-MR, mr-shortcut, and VAMP-MR required replacing the planner's CD-dispatch call site with an interceptor shim, with only localized changes to the planner's source.
+
+The filter's precomputation cost is amortized over all pair queries within the episode. For long-horizon workloads such as APEX-MR LEGO assemblies (tens of activities, hundreds of pairs per episode), this amortization is strongly favorable. For short planning episodes with few pair queries, the amortization window is small; we quantify this trade-off empirically in the experiments.
+
+% =====================================================================
+% 4. EXPERIMENTS  (skeleton)
+% =====================================================================
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Experimental Setup}
+\label{sec:setup}
+
+\textbf{Experimental vehicle: multi-arm coordinated planning.}
+We evaluate the 3-Tier Cascade Filter on multi-arm coordinated planning scenarios as the experimental vehicle. Although our target problem class is multi-articulated-robot coordinated planning more broadly, multi-arm settings offer three practical advantages for empirical validation: (i) the highest degrees of freedom (DoF) per agent among articulated-robot classes, which stresses per-link decomposition the most; (ii) the richest link-pair interaction structure, with up to $9 \times 9 = 81$ pairs per arm pair that must be reasoned about; and (iii) mature state-of-the-art baselines with standardized benchmarks that enable reproducible comparison. Single-rigid-body agents (e.g., AGVs, quadrotors) fall outside this experimental scope: Tiers~1--2 still apply in principle, but Tier~3's per-link decomposition yields no additional pruning without a kinematic chain.
+
+\textbf{Baselines.}
+We integrate the 3-Tier Cascade Filter with three state-of-the-art coordinated multi-arm planning frameworks: APEX-MR~\cite{apex2025}, mr-shortcut~\cite{mrshortcut2025}, and VAMP-MR~\cite{vampmr2026}. For each, the baseline (no filter) is the stock framework configuration dispatching mesh-level CD via FCL~\cite{pan2012fcl} on every candidate pair. The filtered configuration intercepts the same CD queries and applies T1$\to$T2$\to$T3 pruning before FCL dispatch; no modification to the planner's core logic is required.
+
+\textbf{Robot platforms.}
+We evaluate three articulated-robot types spanning two manufacturers and two DoF counts: Franka Emika Panda (7-DoF), Motoman GP4 (6-DoF), and UFACTORY xArm 7 (7-DoF). Each arm is modeled with 9 forward-kinematic reference points (base, 7 joints, and flange tip), yielding $9 \times 9 = 81$ per-link pair interactions for every arm pair.
+
+\textbf{Environments.}
+We evaluate on 17 environments covering a diversity of coordination patterns:
+\begin{itemize}
+    \item \textbf{APEX-MR LEGO assembly (11 tasks)}: cliff, stairs\_rotated, bridge, faucet, vessel, R, S, big\_chair, fish\_high, guitar, rss. These are dual-arm cooperative assembly tasks with xArm 7, drawn from the APEX-MR benchmark~\cite{apex2025}.
+    \item \textbf{mr-shortcut multi-arm setups (6 environments)}: panda\_two, panda\_two\_rod, dual\_gp4, panda\_three, panda\_four, panda\_four\_bins. These span 2--4 arms and two robot types (Panda, GP4), drawn from the mr-shortcut benchmark~\cite{mrshortcut2025}.
+\end{itemize}
+
+\textbf{Metrics.}
+We report three primary metrics: (i) \emph{Tier prune rate}---the fraction of candidate pairs eliminated at each tier; (ii) \emph{events per walk}---the number of AABB overlap events observed per trajectory walk, used to quantify temporal and geometric redundancy; (iii) \emph{end-to-end wall-clock speedup}---the ratio of baseline wall-clock to filtered wall-clock, measured on ADG construction (APEX-MR) and pooled planning (VAMP-MR).
+
+\subsection{Quantifying Spatial Redundancy (Tier 1)}
+\label{sec:t1}
+
+Table~\ref{tab:tiers-apex} (column T1\%) reports Tier~1 prune rate on APEX-MR LEGO assembly, which operates at activity-level granularity. Across 11 tasks, T1 pruning averages $31.6\%$ (range: $22.5\%$ on bridge to $45.4\%$ on big\_chair). Even in dual-arm settings where whole-robot swept-volumes substantially overlap, activity-level decomposition exposes significant spatial redundancy: each activity's swept-volume is a small subset of the arm's full workspace.
+
+Table~\ref{tab:tiers-mrshortcut} (column T1\%) reports Tier~1 prune rate on mr-shortcut, varying arm count. Tier~1 pruning scales with setup dispersion and the number of arms: 2-arm Panda setups prune $3.3\%$ (panda\_two) to $12.0\%$ (panda\_two\_rod); 3-arm Panda prunes $9.2\%$; 4-arm setups prune $41.1\%$ (panda\_four) and $75.3\%$ (panda\_four\_bins)---a clear monotone trend of increasing T1 benefit with arm count. Separately, cross-arm-type validation with Motoman GP4 (dual\_gp4, 156 arm-pair samples) prunes $48.1\%$, confirming that T1 effectiveness depends primarily on spatial dispersion rather than DoF or robot type.
+
+\textbf{Takeaway.} Tier 1 effectiveness depends on the granularity of swept-volume computation. Arm-pair-level T1 (mr-shortcut) rewards spatially dispersed setups and higher arm counts; activity-level T1 (APEX-MR) rewards task decomposition even in geometrically coupled setups.
+
+\begin{table}[t]
+\centering
+\caption{APEX-MR LEGO assembly: per-tier prune rate across 11 tasks using the segment-based cascade. $T_i\%$ = fraction of candidate pairs eliminated at tier $i$; Narrow\% = fraction forwarded to FCL. Note that segment-based Tier~3 catches very few residual pairs (mean $0.1\%$) because its larger segment-swept AABBs cause more collisions to be caught upstream at Tier~2 or forwarded to narrow phase; wall-clock is nevertheless lower than the point-based variant due to reduced Tier~3 iteration cost.}
+\label{tab:tiers-apex}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrr}
+\toprule
+Task & T1\% & T2\% & T3\% & Narr.\% \\
+\midrule
+cliff           & 24.9 & 60.6 & 0.1 & 14.4 \\
+stairs\_rotated & 37.3 & 50.4 & 0.0 & 12.4 \\
+bridge          & 22.5 & 67.6 & 0.2 &  9.7 \\
+faucet          & 30.2 & 58.6 & 0.0 & 11.2 \\
+vessel          & 30.9 & 42.2 & 0.0 & 27.0 \\
+R               & 41.9 & 40.9 & 0.0 & 17.2 \\
+S               & 26.3 & 65.2 & 0.0 &  8.5 \\
+big\_chair      & 45.4 & 38.1 & 0.5 & 16.0 \\
+fish\_high      & 24.2 & 65.9 & 0.3 &  9.5 \\
+guitar          & 39.1 & 43.5 & 0.0 & 17.5 \\
+rss             & 24.8 & 59.9 & 0.0 & 15.4 \\
+\midrule
+Mean            & \textbf{31.6} & \textbf{53.9} & \textbf{0.1} & \textbf{14.4} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{mr-shortcut multi-arm scaling: 5 Panda environments spanning 2--4 arms. T1\% = Tier 1 prune rate (fraction of arm pairs eliminated by swept-volume AABB); $T_2$/$T_3$ ev./walk = time-varying AABB overlap events per walk at arm-pair ($T_2$) and per-link ($T_3$) granularity. Cross-arm-type validation with Motoman GP4 (dual\_gp4, $48.1\%$ T1 prune on 156 pairs) is reported in text; events-per-walk measurement for GP4 is deferred to future work pending forward-kinematic model integration.}
+\label{tab:tiers-mrshortcut}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Env & Arms & Trajectories & T1\% & $T_2$ ev. & $T_3$ ev. \\
+\midrule
+panda\_two        & 2 & 30 &  3.3 &  5.38 &  5.40 \\
+panda\_two\_rod   & 2 & 30 & 12.0 &  5.36 &  3.42 \\
+panda\_three      & 3 & 29 &  9.2 & 16.37 & 11.80 \\
+panda\_four       & 4 & 30 & 41.1 &  4.73 &  5.11 \\
+panda\_four\_bins & 4 & 29 & 75.3 &  3.00 &  4.06 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Quantifying Temporal Redundancy (Tier 2)}
+\label{sec:t2}
+
+On APEX-MR, Tier~2 overlap events per walk average $1.81$ across the 10 completed tasks against the theoretical upper bound $2W$ (where $W$ is the number of waypoints per activity, median $\approx 19$)---an order-of-magnitude reduction. This confirms that time-varying AABB overlap is sparse at the activity level: AABBs overlap only in brief windows within each activity.
+
+Table~\ref{tab:tiers-mrshortcut} (column $T_2$ events) reports Tier~2 events per walk on mr-shortcut at the arm-pair level. Measured events range from $3.00$ (panda\_four\_bins) to $16.37$ (panda\_three) per walk, i.e., an order-of-magnitude reduction versus a dense CD baseline that would check every waypoint pair. Interestingly, 4-arm setups observe \emph{fewer} T2 events per arm pair than panda\_three, because higher spatial dispersion (reflected in the T1\% column) already eliminates many pairs before they reach Tier~2.
+
+\textbf{Takeaway.} Temporal redundancy is substantial across both activity-level and arm-pair-level analyses, with $5$--$15\times$ reductions in events per walk versus the pseudo-algebraic upper bound.
+
+\subsection{Quantifying Geometric-Hierarchical Redundancy (Tier 3)}
+\label{sec:t3}
+
+Table~\ref{tab:tiers-mrshortcut} (column $T_3$ events) reports Tier~3 segment-overlap events per walk on mr-shortcut using the segment-based Tier~3 formulation. Measured events range from $3.42$ (panda\_two\_rod) to $11.80$ (panda\_three) per walk, against a theoretical upper bound of $128W = 64 \times 2W$ (64 segment pairs each bounded by $2W$ events)---roughly two orders of magnitude lower than the bound for typical trajectories. Geometric-hierarchical redundancy is thus substantial even at the segment granularity.
+
+Table~\ref{tab:tiers-apex} (column T3\%) shows the per-task Tier~3 prune rate on APEX-MR. Because segment-based Tier~3 uses the enclosing capsule swept volume (rather than a tighter per-point AABB), the number of pairs it still prunes after T1+T2 is small (mean $0.1\%$, maximum $0.5\%$ on big\_chair). The pairs that would be caught at Tier~3 under a point-based variant are instead largely caught at Tier~2 (whose arm-level inflated AABB subsumes the segment envelopes) or forwarded to narrow phase.
+
+\textbf{Takeaway.} Geometric-hierarchical decomposition exposes substantial residual redundancy that the whole-arm Tier~2 does not isolate: the per-segment event rate is bounded two orders of magnitude below the pseudo-algebraic upper bound, confirming that even when two arm-level AABBs overlap, most of their individual segments do not.
+
+\subsection{Scaling with Arm Count}
+\label{sec:scaling}
+
+To examine how the filter behaves beyond the standard mr-shortcut benchmarks (which top out at 4 arms), we construct a controlled scaling study. $N \in \{2, 3, 4, 6, 8, 12, 16\}$ Panda arms are placed uniformly on a circle of radius $0.6$\,m, each oriented toward the center. For each $N$ we run 50 trials of random start-to-goal joint-space-interpolated trajectories of 100 waypoints each (dt=$0.01$\,s), repeated across three random seeds ($\{42, 1337, 2024\}$) for a total of $150$ trajectory sets per $N$. We measure (i) narrow-phase CD-call reduction vs.\ a filter-off baseline that would check every waypoint pair, (ii) per-tier prune rate, (iii) events per walk at Tiers~2 and~3, and (iv) filter wall-clock cost (precompute and per-pair query).
+
+Table~\ref{tab:scaling} and Figure~\ref{fig:scaling} report mean $\pm$ standard deviation over the three seeds. The filter eliminates $53\%$--$88\%$ of narrow-phase CD calls across $N=2$ to $N=16$: a graceful degradation as more arms crowd the shared workspace, but still a majority of calls removed at the largest scale. Tier~1 prune rate stabilizes in the $33$--$40\%$ range for $N \geq 4$ (mean $35.4\%$), indicating that spatial dispersion continues to prune roughly a third of pairs even as the configuration becomes dense. Tier~2 and Tier~3 events per walk grow with $N$ (from $\sim 13$ and $\sim 12$ at $N=2$ to $\sim 41$ and $\sim 41$ at $N=16$), consistent with more overlap under denser configurations; crucially, both remain bounded. Per-pair query cost stays under $20\,\mu s$ throughout.
+
+\textbf{What this measures and what it does not.} This study measures \emph{filter workload} on synthetic trajectories (random joint-space linear interpolation), not an end-to-end planning benchmark on real $N$-arm scenes---standard mr-shortcut scenes top out at 4 arms, and we do not have 6/8/12/16-arm planner configurations. The experiment establishes that the filter's per-pair work remains bounded and the overall CD-call reduction remains majority as $N$ grows; integrating the filter into an $N$-arm planner (which would also need to scale its own sampling and search components) is left to future work.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{figs/fig_scaling.png}
+\caption{Scaling of filter effectiveness as the number of coordinated Panda arms $N$ grows from 2 to 16 (synthetic circular placement). Error bars show $\pm 1$ std across 3 random seeds. Total CD-call reduction remains above $60\%$ even at $N=16$; Tier~1 prune rate stabilizes near $33\%$ for $N \geq 4$. See Table~\ref{tab:scaling} for full numbers.}
+\label{fig:scaling}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Scaling study on synthetic $N$-arm Panda setups (circular placement, radius $0.6$\,m, random joint-interpolated trajectories, $T=100$ waypoints, 50 trials $\times$ 3 seeds per $N$). All percentages and events-per-walk reported as mean $\pm$ std over seeds. CD red.\% = narrow-phase CD-call reduction vs.\ filter-off baseline; Precomp.\ ms = total filter precomputation over 50 trials; Query $\mu s$/pair = mean per-pair cascade query time.}
+\label{tab:scaling}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{rrrrrrr}
+\toprule
+$N$ & Pairs & CD red.\% & $T_1\%$ & $T_2$ ev./w & $T_3$ ev./w & $\mu s$/pair \\
+\midrule
+2  &   1 & 88.0$\pm$4.3 & 74.0$\pm$6.0 & 13.0$\pm$3.7 & 11.7$\pm$0.9 &  3.7 \\
+3  &   3 & 81.6$\pm$0.6 & 52.4$\pm$5.8 & 14.5$\pm$2.6 & 11.7$\pm$0.1 &  8.6 \\
+4  &   6 & 66.8$\pm$1.9 & 40.3$\pm$2.0 & 19.8$\pm$0.5 & 17.2$\pm$0.4 & 11.6 \\
+6  &  15 & 60.1$\pm$1.2 & 36.6$\pm$2.1 & 30.1$\pm$0.6 & 29.1$\pm$0.5 & 14.6 \\
+8  &  28 & 57.1$\pm$1.0 & 34.1$\pm$1.7 & 34.0$\pm$0.4 & 34.4$\pm$0.1 & 16.7 \\
+12 &  66 & 54.5$\pm$1.1 & 33.2$\pm$1.7 & 38.3$\pm$0.3 & 38.7$\pm$0.4 & 17.0 \\
+16 & 120 & 53.2$\pm$0.8 & 32.6$\pm$1.4 & 40.9$\pm$0.0 & 41.4$\pm$0.1 & 19.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{End-to-End Wall-Clock Speedup}
+\label{sec:speedup}
+
+Table~\ref{tab:speedup_apex} and Figure~\ref{fig:fcl_reduction} summarize end-to-end ADG-construction wall-clock speedup on APEX-MR across 11 LEGO assembly tasks. The filter achieves speedups from $3.07\times$ (vessel) to $7.34\times$ (R) across the 10 tasks the baseline completes, with FCL call reduction $66.7\%$--$78.1\%$ (mean: $73.2\%$). The mean speedup across the 10 completed tasks is $4.79\times$. Notably, big\_chair exceeds the baseline's planning budget (TIMEOUT) while the filter completes it in $150.8$\,s with $83.9\%$ FCL call reduction, i.e., the filter enables a task the baseline cannot finish.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.98\linewidth]{figs/fig_fcl_reduction.png}
+\caption{Per-task FCL call reduction on APEX-MR LEGO assembly (11 tasks). Numbers above each bar show the corresponding end-to-end wall-clock speedup. Dotted line marks the 10-task mean reduction ($73.8\%$). big\_chair is highlighted as a task that the baseline cannot finish within the planning budget (TIMEOUT); the filter completes it in $220.5$\,s.}
+\label{fig:fcl_reduction}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{End-to-end ADG-construction wall-clock on APEX-MR (11 LEGO tasks). Baseline = stock APEX-MR with FCL per-pair CD; Filter = APEX-MR with the 3-Tier Cascade Filter.}
+\label{tab:speedup_apex}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Task & Baseline (ms) & Filter (ms) & Speedup & FCL red. \\
+\midrule
+cliff           &  15{,}968 &   3{,}048 & 5.24$\times$ & 76.9\% \\
+stairs\_rotated &  15{,}571 &   3{,}116 & 5.00$\times$ & 73.2\% \\
+bridge          &  53{,}009 &  11{,}817 & 4.49$\times$ & 71.1\% \\
+faucet          &  15{,}768 &   3{,}697 & 4.26$\times$ & 70.7\% \\
+vessel          &  31{,}388 &  10{,}224 & 3.07$\times$ & 66.7\% \\
+R               &  20{,}376 &   2{,}777 & 7.34$\times$ & 75.8\% \\
+S               &  15{,}773 &   4{,}285 & 3.68$\times$ & 74.2\% \\
+big\_chair      & TIMEOUT   & 150{,}768 & ---          & 83.9\% \\
+fish\_high      &  42{,}902 &   8{,}790 & 4.88$\times$ & 70.8\% \\
+guitar          &  33{,}127 &   5{,}620 & 5.89$\times$ & 78.1\% \\
+rss             &  73{,}235 &  18{,}035 & 4.06$\times$ & 70.8\% \\
+\midrule
+\textbf{Mean (10)} & --- & --- & \textbf{4.79$\times$} & \textbf{73.2\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Composition with SIMD-accelerated baselines.} We additionally evaluate the filter on VAMP-MR~\cite{vampmr2026}, which uses SIMD per-pair CD. Table~\ref{tab:speedup_vamp} reports per-scene results across 9 multi-arm scenes (2 failed to plan under the 5\,s budget under both configurations and are excluded from pooled statistics). Pooled over the 7 successful scenes, the filter reduces VAMP-MR's TPG-phase runtime from $382.7$\,ms to $284.5$\,ms ($1.35\times$), with per-scene runtime speedups ranging from $0.96\times$ to $3.75\times$. When the filter's one-time precomputation cost ($131.7$\,ms pooled) is included in the end-to-end budget, performance is approximately neutral ($0.92\times$). This indicates that the filter composes algorithmically with hardware-accelerated per-pair CD---the per-pair work it eliminates is distinct from the work SIMD accelerates---but on short planning episodes the precomputation is not amortized.
+
+\begin{table*}[t]
+\centering
+\caption{VAMP-MR TPG-phase wall-clock on 9 multi-arm scenes. VAMP = stock SIMD-accelerated baseline; Filter = VAMP-MR with the 3-Tier Cascade Filter, with precompute cost listed separately. Runtime speedup = VAMP / Filter-runtime; end-to-end = VAMP / (Filter-runtime + precompute).}
+\label{tab:speedup_vamp}
+\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{llrrrrr}
+\toprule
+Env & Task & VAMP (ms) & Filter (ms) & Precomp. (ms) & Runtime speedup & End-to-end speedup \\
+\midrule
+panda\_two       & coop\_down\_coop\_up         &   8.4 &   5.8 &   1.0 & 1.45$\times$ & 1.23$\times$ \\
+dual\_gp4        & left\_forward\_left\_push    &  10.4 &   2.8 &   1.3 & \textbf{3.75$\times$} & 2.54$\times$ \\
+panda\_three     & ready\_pose\_wall1\_pose     &  58.0 &  60.4 &  29.9 & 0.96$\times$ & 0.64$\times$ \\
+panda\_three     & wall1\_pose\_shelf\_0        & FAIL  & FAIL  & ---   & ---          & ---           \\
+panda\_four\_bins & up\_four\_bins\_1           &  66.5 &  53.1 &  23.0 & 1.25$\times$ & 0.88$\times$ \\
+panda\_four\_bins & four\_bins\_1\_four\_bins\_2 & 142.5 &  83.7 &  43.5 & \textbf{1.70$\times$} & 1.12$\times$ \\
+panda\_four\_bins & four\_bins\_2\_three\_bins\_1 &  80.5 &  64.0 &  24.4 & 1.26$\times$ & 0.91$\times$ \\
+panda\_four      & ready\_down                  &  16.4 &  14.8 &   8.6 & 1.11$\times$ & 0.70$\times$ \\
+panda\_four      & down\_front                  & FAIL  & FAIL  & ---   & ---          & ---           \\
+\midrule
+\multicolumn{2}{l}{\textbf{Pooled (7 scenes)}}  & \textbf{382.7} & \textbf{284.5} & \textbf{131.7} & \textbf{1.35$\times$} & \textbf{0.92$\times$} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{FCL Cost Breakdown}
+\label{sec:fcl}
+
+To validate that reducing FCL calls directly translates to wall-clock speedup, we examine the correlation between per-task FCL call reduction and end-to-end wall-clock speedup across the 10 completed APEX-MR tasks in Table~\ref{tab:speedup_apex}. Tasks with higher FCL reduction consistently show higher wall-clock speedup (cliff: $76.9\%$/$5.24\times$; guitar: $78.1\%$/$5.89\times$; vessel: $66.7\%$/$3.07\times$), confirming that FCL-call reduction directly determines the observed wall-clock speedup, and that the overhead of the filter itself (AABB checks and event-queue maintenance) is small relative to the FCL calls it eliminates.
+
+\subsection{Ablation: Per-Tier Marginal Contribution}
+\label{sec:ablation}
+
+Table~\ref{tab:tiers-apex} itself serves as the per-tier ablation: the T1\%/T2\%/T3\%/Narr.\% columns indicate the fraction of pairs eliminated at each tier of the segment-based cascade. Tier~1 (static swept-volume) eliminates $31.6\%$ of pairs on average and is the ``zeroth-cost'' tier (constant-time per-pair test). Tier~2 (whole-arm time-varying) contributes the single largest increment, pruning an additional $53.9\%$ of pairs on average and ranging from $38.1\%$ (big\_chair) to $67.6\%$ (bridge). Tier~3 (segment-based time-varying) adds only $0.1\%$ pair pruning on average under the segment formulation; nevertheless, retaining it is nearly cost-free (only 64 segment-pair AABB tests per waypoint) and still contributes on big\_chair where T3 eliminates $0.5\%$ of pairs that would otherwise reach narrow phase. The historical point-based Tier~3 variant pruned a larger fraction of pairs ($2.3\%$ on average) at the cost of soundness; the segment-based variant trades this prune rate for provable soundness and lower per-tier iteration cost.
+
+\textbf{Role of Tier 3 under the segment-based variant.} With the segment-based Tier~3 formulation, the per-tier contribution shifts: Tier~2 remains dominant (adding $53.9\%$ pair pruning on top of Tier~1's $31.6\%$), while Tier~3 becomes a lightweight residual check that still fires on edge cases such as big\_chair (eliminating a further $0.5\%$ of pairs) at negligible per-pair iteration cost ($64$ segment-pair AABB tests). Retaining Tier~3 therefore remains worthwhile despite its small average incremental prune rate.
+
+\subsection{Sensitivity to Capsule Margin}
+\label{sec:sensitivity}
+
+The capsule radius $r$ is the filter's single hyperparameter. Table~\ref{tab:sensitivity} reports FCL call counts across five values of $r$ on five representative tasks under the segment-based cascade. Small $r$ (e.g., $0.04$\,m) yields the most aggressive pruning but risks under-covering the actual link mesh envelope; large $r$ (e.g., $0.15$\,m) is conservative---prohibitively so on big\_chair, where ADG construction fails at $r = 0.15$\,m due to over-conservative overlap flagging that saturates the dependency graph. We select $r = 0.08$\,m as a sweet spot that preserves soundness (verified at scale on $1381$ pairs, $100\%$ sound by construction) while keeping FCL call counts tractable across all 11 LEGO tasks.
+
+\begin{table}[t]
+\centering
+\caption{Capsule-margin sensitivity: FCL call counts on 5 APEX-MR LEGO tasks across 5 radii. Bold = chosen default ($r=0.08$\,m). ``BREAK'' = ADG construction fails due to over-conservative margin.}
+\label{tab:sensitivity}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}
+\toprule
+$r$ (m) & cliff & stairs & bridge & vessel & big\_chair \\
+\midrule
+0.04 & 80{,}883 & 81{,}297 & 285{,}372 & 265{,}680 & 884{,}791 \\
+0.06 & 143{,}815 & 161{,}911 & 618{,}324 & 391{,}861 & 1{,}479{,}327 \\
+\textbf{0.08} & \textbf{226{,}303} & \textbf{238{,}516} & \textbf{846{,}302} & \textbf{660{,}389} & \textbf{2{,}808{,}159} \\
+0.10 & 356{,}561 & 323{,}429 & 1{,}361{,}327 & 887{,}873 & 4{,}792{,}326 \\
+0.15 & 665{,}182 & 628{,}467 & 2{,}267{,}267 & 1{,}578{,}308 & BREAK \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Soundness Verification}
+\label{sec:soundness}
+
+A broad-phase filter is \emph{sound} if it never prunes a pair that actually collides at the mesh level. We verify soundness empirically on $1381$ arm-pair samples across 5 Panda mr-shortcut environments (panda\_two, panda\_two\_rod, panda\_three, panda\_four, panda\_four\_bins), covering all available trajectory CSVs per environment. Each pair is first classified by the cascade (pruned at T1, T2, T3, or passed to narrow phase), then independently verified by exhaustive capsule--capsule ground-truth collision check at every waypoint using the same $r = 0.08$\,m capsule radius. Table~\ref{tab:soundness} reports the breakdown.
+
+The cascade prunes $909$ pairs ($65.8\%$: $57.9\%$ at T1, $6.7\%$ at T2, $1.2\%$ at T3) and defers $472$ ($34.2\%$) to narrow phase. Ground truth identifies $340$ ($24.6\%$) as actually colliding. We observe \textbf{zero unsound prunes}, yielding $100\%$ empirical soundness at the chosen capsule radius.
+
+\textbf{Interpretation.} All three tiers are sound by construction under the segment-based Tier~3 formulation: $T_1$'s inflated static AABB over-approximates all swept positions; $T_2$'s per-waypoint inflated AABB over-approximates whole-robot occupancy; and $T_3$'s per-segment AABB bounds the full capsule swept volume between consecutive link points. We additionally observe that an earlier point-based variant of Tier~3 (one AABB per link joint origin, inflated by $r$) yielded $2/1381$ unsound prunes on the same sample---both at near-grazing collisions where the segment-interior fell between two point-AABBs. The segment-based reformulation eliminates this class of miss by construction while remaining within the $O(TL)$ precompute cost.
+
+\begin{table}[t]
+\centering
+\caption{Soundness check at scale on $1381$ arm-pair samples across 5 Panda mr-shortcut environments (all available trajectories per env). Ground truth = exhaustive per-waypoint capsule--capsule CD at $r=0.08$\,m. Unsound prunes = pairs that the cascade prunes but ground truth flags as colliding (lower is better).}
+\label{tab:soundness}
+\small
+\begin{tabular}{lr}
+\toprule
+Metric & Count (fraction) \\
+\midrule
+Total pairs sampled    & 1381 (100.0\%) \\
+Cascade pruned         & 909 (65.8\%) \\
+\quad T1 prunes        & 800 (57.9\%) \\
+\quad T2 prunes        &  93 (6.7\%) \\
+\quad T3 prunes        &  16 (1.2\%) \\
+Passed to narrow phase & 472 (34.2\%) \\
+GT collides            & 340 (24.6\%) \\
+\midrule
+\textbf{Unsound prunes} & \textbf{0 (0.00\%)} \\
+\textbf{Empirical soundness rate} & \textbf{100.00\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+% 5. DISCUSSION  (skeleton)
+% =====================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Generalization Beyond Multi-Arm}
+\label{sec:generalization}
+Our evaluation focuses on fixed-base multi-arm settings, which stress the per-link decomposition most and admit mature baselines. The three structural redundancies, however, follow from kinematic-chain structure and TPG-based temporal coordination, not from the specific choice of fixed-base arms. We sketch how each tier extends:
+
+\begin{itemize}
+    \item \textbf{Mobile manipulators} (arm + mobile base). Tier~1 still applies: whole-robot swept-volumes include the base trajectory. Tier~2 remains unchanged (time-varying AABB). Tier~3 extends to a per-link decomposition that includes base-link pairs; our forward-kinematic sampling approach generalizes directly.
+    \item \textbf{Humanoids and multi-finger hands}. More links per agent (humanoid: $\sim 20$--$30$ links; hand: $5\times 3 = 15$ fingertip links) \emph{amplifies} the $81\to$ larger per-link pair budget, so Tier~3's geometric-hierarchical redundancy is expected to be \emph{more}, not less, pronounced.
+    \item \textbf{Snake / hyper-redundant robots}. The same per-link decomposition applies; the chain's length makes T3 the dominant tier.
+    \item \textbf{Single-rigid-body agents (AGVs, quadrotors).} Tier~1--2 still apply, but Tier~3 reduces to Tier~2 (no sub-link structure), so the filter degenerates to a 2-tier cascade.
+\end{itemize}
+
+Empirical validation on these broader classes is left to future work; our contribution here is the empirical multi-arm case plus the identification of the structural pattern.
+
+\subsection{Limitations}
+\textbf{Precompute amortization regime.} The filter incurs a one-time per-episode precomputation cost for Tier~1 swept-volume AABBs, Tier~2 per-waypoint AABBs, and Tier~3 per-segment AABBs. On the APEX-MR LEGO benchmark, episodes span tens of activities and precompute is small relative to full ADG construction, so the filter achieves up to $7.34\times$ end-to-end speedup. However, when integrated with VAMP-MR on short multi-arm scenes (TPG runtimes of $10$--$140$\,ms), the precompute cost ($1$--$44$\,ms per scene) is of comparable magnitude to the TPG-phase work it saves. Our 7-scene VAMP-MR measurement shows runtime speedup $1.35\times$ but near-neutral end-to-end performance ($0.92\times$) once precompute is included. The filter is therefore most beneficial for long trajectories, re-planning scenarios, or workflows where the precomputed caches can be reused across many CD queries.
+
+\textbf{Low incremental Tier~3 pruning rate.} With the segment-based Tier~3, per-pair pruning drops to a mean of $0.1\%$ because Tier~2's whole-arm AABB already subsumes much of the per-segment overlap mass. Tier~3 remains cheap in wall-clock (only $64$ segment-pair AABB tests per waypoint) and still contributes nonzero pruning on edge cases such as big\_chair; nevertheless, a principled adaptive tier-gating scheme that skips Tier~3 when Tier~1+Tier~2 pruning already exceeds a threshold could further reduce overhead.
+
+\textbf{Capsule margin and mesh approximation.} The capsule radius $r$ is a global hyperparameter (default $r = 0.08$\,m). Our sensitivity analysis shows that overly small margins produce aggressive pruning but risk under-covering the actual link mesh; overly large margins over-conservatively flag free pairs and, on big\_chair, prevent ADG construction entirely at $r = 0.15$\,m. We adopt a single global $r$ calibrated to the Panda link envelope; a per-link adaptive radius derived from the actual URDF mesh---and empirical validation across more diverse arm types---is a natural extension.
+
+\subsection{Future Work}
+% TODO
+
+% =====================================================================
+% 6. CONCLUSION
+% =====================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% TODO
+
+% =====================================================================
+% BIBLIOGRAPHY
+% =====================================================================
+\bibliographystyle{plain}
+
+\bibliography{refs}
+
+\end{document}
